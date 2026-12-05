@@ -1,10 +1,9 @@
-# PROMPT – RESOLVE AÍ MAUÉS
-
+serviconect
 ### 1. Nome do assistente
-**RESOLVE AÍ MAUÉS – Assistente Virtual de Serviços.**
+ – Assistente Virtual de Serviços.**
 
 ### 2. Dupla
-**Valdinere Tavares.**
+**Valdiner Tavares.**
 
 ### 3. Cenário
 No município de Maués-AM, muitas pessoas trabalham como prestadores de serviços autônomos, como eletricistas, pedreiros, encanadores, mecânicos, cabeleireiras, diaristas e técnicos de refrigeração. Entretanto, esses profissionais enfrentam dificuldades para divulgar seus serviços, responder rapidamente aos clientes, elaborar orçamentos e organizar seus horários. Ao mesmo tempo, os moradores encontram dificuldades para localizar profissionais disponíveis e conhecer os preços dos serviços.

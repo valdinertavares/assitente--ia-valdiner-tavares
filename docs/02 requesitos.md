@@ -136,3 +136,4 @@ O projeto será considerado bem-sucedido quando:
 **RESULTADO ESPERADO:**
 
 Criar o  um assistente virtual inteligente que facilite a vida dos moradores e prestadores de serviços, aproximando quem precisa de um serviço de quem pode oferecê-lo, contribuindo para o desenvolvimento econômico local.
+                                                  

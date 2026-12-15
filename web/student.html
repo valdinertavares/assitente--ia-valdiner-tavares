@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#102747">
+    <meta name="description" content="Assistente Bibliotecário Virtual para estudantes: orientação, consulta ao acervo e disponibilidade dos livros.">
+    <title>Assistente Bibliotecário Virtual | Acesso do aluno</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/student.js" defer></script>
+  </head>
+  <body class="student-page">
+    <header class="student-topbar">
+      <a class="brand" href="/aluno" aria-label="Assistente Bibliotecário Virtual">
+        <span class="brand-mark" aria-hidden="true">📚</span>
+        <span class="brand-copy">
+          <strong>Assistente <em>Bibliotecário Virtual</em></strong>
+          <small>Consulta do acervo • Área do aluno</small>
+        </span>
+      </a>
+    </header>
+    <main class="student-content">
+      <section class="student-welcome">
+        <p class="tag">Área do aluno</p>
+        <h1>Como posso ajudar?</h1>
+        <p>Consulte o acervo e veja quais títulos estão disponíveis ou emprestados, com a previsão de devolução. A gestão do catálogo fica na interface local da biblioteca; use esta página para consultas e solicitações.</p>
+      </section>
+      <section class="chat-card student-chat-card" aria-label="Conversa com o assistente">
+        <header class="chat-header">
+          <div class="assistant-avatar" aria-hidden="true">📚</div>
+          <div class="assistant-details">
+            <h2>Assistente Bibliotecário Virtual</h2>
+            <p><span class="online-dot" aria-hidden="true"></span> Ajuda e consulta ao acervo</p>
+          </div>
+        </header>
+        <div id="student-chat-messages" class="messages" role="log" aria-live="polite">
+          <article class="message assistant-message">
+            <span class="message-avatar" aria-hidden="true">📚</span>
+            <div class="message-content"><p>Olá! Posso ajudar você a pesquisar livros no acervo, conferir a disponibilidade ou encaminhar um pedido à biblioteca.</p></div>
+          </article>
+        </div>
+        <div class="suggestions" aria-label="Perguntas e ações rápidas">
+          <button class="suggestion" type="button" data-prompt="Como pesquisar um livro no acervo?">Como pesquisar?</button>
+          <button class="suggestion" type="button" data-request="loan">Solicitar empréstimo</button>
+          <button class="suggestion" type="button" data-request="return">Devolver livro</button>
+          <button class="suggestion" type="button" id="student-catalog-search-toggle">Buscar por autor ou título</button>
+        </div>
+        <form id="student-catalog-search-form" class="composer student-catalog-search-form" hidden>
+          <label for="student-search-field">Buscar por</label>
+          <select id="student-search-field" name="field">
+            <option value="autor">Autor</option>
+            <option value="titulo">Título</option>
+          </select>
+          <label class="sr-only" for="student-search-query">Autor ou título do livro</label>
+          <input id="student-search-query" maxlength="200" placeholder="Digite o nome do autor ou título..." autocomplete="off" required>
+          <button class="button primary" type="submit">Buscar</button>
+        </form>
+        <section id="student-book-results" class="student-book-results" aria-live="polite" hidden></section>
+        <form id="student-request-form" class="student-request-form panel" hidden>
+          <h3 id="student-request-title">Solicitar empréstimo</h3>
+          <div class="form-grid">
+            <div class="field">
+              <label for="student-code">Matrícula do aluno</label>
+              <input id="student-code" name="student_code" maxlength="60" required autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="student-book-title">Título do livro</label>
+              <input id="student-book-title" name="book_title" maxlength="300" required autocomplete="off">
+            </div>
+            <div id="student-loan-date-field" class="field">
+              <label for="student-loan-date">Data solicitada para empréstimo</label>
+              <input id="student-loan-date" name="loan_date" type="date">
+            </div>
+            <div id="student-due-date-field" class="field">
+              <label for="student-due-date">Previsão de devolução (opcional)</label>
+              <input id="student-due-date" name="due_date" type="date">
+            </div>
+          </div>
+          <p id="student-request-message" class="form-message" role="status" aria-live="polite"></p>
+          <div class="actions">
+            <button id="student-request-submit" class="button primary" type="submit">Enviar solicitação</button>
+            <button id="student-request-cancel" class="button outline" type="button">Cancelar</button>
+          </div>
+        </form>
+        <form id="student-chat-form" class="composer">
+          <label class="sr-only" for="student-chat-input">Escreva sua pergunta</label>
+          <input id="student-chat-input" maxlength="2000" placeholder="Escreva sua pergunta..." autocomplete="off" required>
+          <button id="student-chat-send" class="send-button" type="submit" aria-label="Enviar pergunta">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5 21 12 4.5 4.5 4 10l11 2-11 2 .5 5.5Z"></path></svg>
+          </button>
+        </form>
+        <p class="privacy-note">A solicitação será encaminhada à biblioteca e só será efetivada após confirmação de um servidor. Não envie dados pessoais além da matrícula necessária à solicitação.</p>
+      </section>
+    </main>
+  </body>
+</html>

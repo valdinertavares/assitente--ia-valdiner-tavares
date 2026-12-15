@@ -1,139 +1,71 @@
-# PROJETO: ****
+# Requisitos do Assistente Bibliotecário Virtual
 
-## 1. PROBLEMA E PÚBLICO-ALVO
+Este documento define o sistema de catalogação bibliográfica, empréstimos e cadastros locais de alunos e servidores. A aplicação usa servidor Python próprio, SQLite local e Ollama para classificação de mensagens ambíguas do assistente bibliotecário.
 
-**Problema:**
+## 1. Problema e público-alvo
 
-No município de Maués-AM, muitos prestadores de serviços autônomos enfrentam dificuldades para divulgar seus trabalhos, atender clientes rapidamente, elaborar orçamentos e organizar seus horários. Por outro lado, os moradores encontram dificuldades para localizar profissionais, consultar preços e contratar serviços com facilidade.
+Bibliotecas escolares precisam cadastrar dados do acervo com consistência e localizar livros por informações bibliográficas e físicas.
 
-O problema central é a falta de uma ferramenta digital que aproxime clientes e prestadores de serviços, facilitando a comunicação, a contratação e a organização profissional.
+Público-alvo:
 
-**Público-alvo:**
+- Bibliotecários e responsáveis pelo acervo;
+- Servidores escolares que apoiam a catalogação;
+- Estudantes e comunidade escolar que consultam os registros.
 
-- Eletricistas;
-- Pedreiros;
-- Encanadores;
-- Pintores;
-- Mecânicos;
-- Técnicos de refrigeração;
-- Técnicos de informática e celulares;
-- Cabeleireiros e barbeiros;
-- Manicures;
-- Diaristas;
-- Costureiras;
-- Cozinheiros;
-- Fotógrafos;
-- Mototaxistas;
-- Outros prestadores de serviços;
-- Moradores de Maués que necessitam contratar serviços.
+## 2. Requisitos funcionais implementados
 
-## 2. REQUISITOS FUNCIONAIS
+1. Cadastrar registros bibliográficos com tombo, título, autoria, responsabilidade secundária, edição, local e ano de publicação, editora, descrição física, ISBN, CDD, CDU, assunto, localização e situação do exemplar.
+2. Exigir título; permitir tombo vazio, mas garantir que todo tombo informado seja único.
+3. Editar e remover registros existentes.
+4. Pesquisar por título, autoria, responsabilidade secundária, dados editoriais, assunto, ISBN, tombo, CDD, CDU ou localização, sem diferenciar maiúsculas/minúsculas ou acentos.
+5. Exibir totais do catálogo e contagens por situação registrada.
+6. Orientar sobre catalogação e campos usando respostas controladas; classificar mensagens ambíguas com Ollama local.
+7. Validar entradas e apresentar erros de duplicidade ou dados inválidos.
+8. Cadastrar, editar, remover e pesquisar alunos por nome, matrícula/código ou turma/ano.
+9. Exigir o nome completo; manter matrícula/código, turma, turno, responsável e contato opcionais, validando a unicidade da matrícula quando informada.
+10. Oferecer ajuda contextual e determinística sobre o formulário de alunos, executada no navegador sem chamar o Ollama.
+11. Omitir o contato do responsável das respostas da listagem e da busca; disponibilizá-lo apenas ao consultar um cadastro para edição.
+12. Permitir que o aluno pesquise o acervo por autor ou título e informar a previsão de devolução quando o exemplar estiver emprestado.
 
-O assistente deverá oferecer as seguintes funcionalidades:
+## 3. Campos bibliográficos
 
-1. Permitir o cadastro de prestadores de serviços.
-2. Permitir o cadastro de clientes.
-3. Identificar o tipo de serviço solicitado pelo cliente.
-4. Pesquisar profissionais por categoria de serviço.
-5. Apresentar informações de contato dos profissionais cadastrados.
-6. Auxiliar na elaboração de orçamentos.
-7. Permitir solicitações de agendamento.
-8. Organizar a agenda dos prestadores.
-9. Criar mensagens profissionais para envio pelo WhatsApp.
-10. Registrar serviços realizados e pagamentos.
-11. Auxiliar na divulgação dos serviços.
-12. Responder às dúvidas dos clientes utilizando Inteligência Artificial.
+- **Tombo:** opcional, único quando informado.
+- **Título:** obrigatório.
+- **Autor ou autores:** opcional.
+- **Responsabilidade secundária, edição, local de publicação, editora, ano de publicação e descrição física:** opcionais.
+- **ISBN:** opcional.
+- **CDD e CDU:** opcionais.
+- **Assunto:** opcional.
+- **Localização física:** opcional.
+- **Situação:** disponível ou emprestado; empréstimos e devoluções atualizam o estado do exemplar.
 
-## 3. REQUISITOS NÃO FUNCIONAIS
+## 4. Requisitos não funcionais
 
-1. **Usabilidade:** possuir uma interface simples, intuitiva e fácil de utilizar.
-2. **Acessibilidade:** funcionar em celulares e computadores.
-3. **Desempenho:** responder às solicitações rapidamente.
-4. **Segurança:** proteger os dados pessoais de clientes e prestadores.
-5. **Disponibilidade:** permitir acesso ao sistema sempre que houver conexão com a internet.
-6. **Compatibilidade:** funcionar nos principais navegadores e dispositivos móveis.
-7. **Linguagem:** utilizar português brasileiro, com comunicação clara e acessível.
-8. **Confiabilidade:** apresentar informações corretas, sem inventar preços ou disponibilidade de profissionais.
+1. **Usabilidade e responsividade:** navegação simples em celular e computador.
+2. **Integridade:** validação no servidor, consultas parametrizadas e transações SQLite.
+3. **Privacidade:** cadastros de alunos ficam no SQLite local; a ajuda contextual não transmite perguntas ou campos ao Ollama. O contato do responsável é opcional e não aparece na listagem nem na busca.
+4. **Confiabilidade:** o assistente não inventa metadados nem simula salvamento.
+5. **Segurança:** limite de tamanho das solicitações, política de segurança da página e servidor local por padrão.
+6. **Acessibilidade:** rótulos, mensagens de estado e controles navegáveis.
 
-## 4. PRIORIDADES (MoSCoW)
+## 5. Limites da versão
 
-**MUST HAVE – Obrigatório:**
+- O sistema não integra provedores externos de ISBN ou catálogos bibliográficos.
+- O sistema registra empréstimos, datas previstas e devoluções; não controla multas, avisos de atraso ou renovação automática.
+- O cadastro de alunos não é um sistema acadêmico, não controla matrículas escolares nem valida a relação entre aluno, turma e responsável.
+- Não há login nem permissões: alunos acessam o assistente e os dados públicos do acervo, incluindo a situação do livro e a previsão de devolução, enquanto a gestão local fica acessível a quem alcançar o servidor. Mantenha o servidor restrito ao computador da biblioteca. Não há sincronização em nuvem ou backup automático.
+- O arquivo SQLite contém dados locais sem criptografia; restrinja o computador e o arquivo à equipe autorizada. Não exponha o servidor HTTP diretamente à internet.
+- A equipe da biblioteca deve conferir autoria, edição, ISBN e classificação.
 
-- Cadastro de prestadores.
-- Cadastro de categorias de serviços.
-- Busca de profissionais.
-- Atendimento virtual aos clientes.
-- Solicitação de orçamentos.
-- Informações de contato.
+## 6. Critérios de aceitação
 
-**SHOULD HAVE – Importante:**
-
-- Agendamento de serviços.
-- Organização de agenda.
-- Geração de orçamentos em formato de documento.
-- Mensagens prontas para WhatsApp.
-- Cadastro de clientes.
-
-**COULD HAVE – Desejável:**
-
-- Controle financeiro simplificado.
-- Emissão de recibos.
-- Avaliação dos profissionais.
-- Relatórios de serviços realizados.
-- Divulgação automática de anúncios.
-
-**WON'T HAVE FOR NOW – Fora da primeira versão:**
-
-- Pagamentos diretamente pela plataforma.
-- Sistema de contratação com garantia jurídica.
-- Rastreamento em tempo real dos profissionais.
-- Aplicativo nativo para Android e iOS.
-
-## 5. ESCOPO: DENTRO E FORA
-
-**Dentro do escopo:**
-
-- Desenvolver um assistente virtual para conectar clientes e prestadores de serviços de Maués-AM.
-- Cadastrar profissionais de diferentes áreas.
-- Permitir a busca por serviços.
-- Auxiliar na elaboração de orçamentos.
-- Organizar solicitações de agendamento.
-- Facilitar a comunicação entre clientes e profissionais.
-- Auxiliar na administração dos pequenos negócios.
-
-**Fora do escopo:**
-
-- Garantir a contratação de qualquer profissional.
-- Garantir a qualidade do serviço executado.
-- Substituir contratos formais entre clientes e prestadores.
-- Garantir preços sem confirmação do profissional.
-- Oferecer serviços de emergência ou substituir profissionais especializados.
-
-## 6. LIMITAÇÕES
-
-- O assistente dependerá de conexão com a internet.
-- A busca por profissionais dependerá da existência de prestadores cadastrados.
-- Os preços apresentados dependerão das informações fornecidas pelos profissionais.
-- A confirmação de agendamentos dependerá da disponibilidade real do prestador.
-- A Inteligência Artificial poderá apresentar erros, sendo necessária a confirmação de informações importantes.
-- O sistema deverá respeitar a Lei Geral de Proteção de Dados (LGPD).
-- Na primeira versão, algumas funcionalidades poderão ser realizadas manualmente.
-
-## 7. CRITÉRIOS DE SUCESSO
-
-O projeto será considerado bem-sucedido quando:
-
-1. Conseguir cadastrar prestadores de serviços de diferentes áreas.
-2. Permitir que os clientes encontrem profissionais de maneira simples.
-3. Responder às dúvidas dos usuários de forma rápida e compreensível.
-4. Auxiliar na elaboração de orçamentos.
-5. Facilitar as solicitações de agendamento.
-6. Reduzir o tempo gasto pelos prestadores com tarefas administrativas.
-7. Melhorar a comunicação entre clientes e profissionais.
-8. Aumentar as oportunidades de divulgação e contratação de serviços em Maués-AM.
-9. Apresentar uma interface funcional e acessível pelo celular.
-
-**RESULTADO ESPERADO:**
-
-Criar o  um assistente virtual inteligente que facilite a vida dos moradores e prestadores de serviços, aproximando quem precisa de um serviço de quem pode oferecê-lo, contribuindo para o desenvolvimento econômico local.
-                                                  
+1. Um livro com título válido pode ser criado e persiste após reiniciar o servidor.
+2. Tombo duplicado é recusado com mensagem clara.
+3. Registros podem ser editados, removidos e encontrados por qualquer campo pesquisável.
+4. A busca ignora diferenças de acentos e caixa.
+5. O status das operações só indica sucesso após confirmação do SQLite.
+6. Perguntas conhecidas recebem resposta fixa; mensagens ambíguas usam somente classificação local e respostas permitidas.
+7. Um aluno com nome válido pode ser criado, editado, removido e localizado por nome, código ou turma.
+8. Código de matrícula duplicado é recusado; campos opcionais podem ficar vazios.
+9. A listagem de alunos não contém contato do responsável; a edição recupera o cadastro completo.
+10. A ajuda de cadastro explica campos sem enviar a pergunta ao endpoint `/api/chat` ou ao Ollama.

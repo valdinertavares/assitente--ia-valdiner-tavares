@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#102747">
+    <meta
+      name="description"
+      content="Assistente Bibliotecário Virtual: catalogação bibliográfica e cadastro local de alunos."
+    >
+    <title>Assistente Bibliotecário Virtual | Catálogo bibliográfico</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="/" aria-label="Assistente Bibliotecário Virtual, início">
+          <span class="brand-mark" aria-hidden="true">📚</span>
+          <span class="brand-copy">
+            <strong>Assistente <em>Bibliotecário Virtual</em></strong>
+            <small>Catálogo bibliográfico</small>
+          </span>
+        </a>
+
+        <nav class="nav" aria-label="Navegação principal">
+          <button type="button" class="active" data-section="overview">⌂ &nbsp; Visão geral</button>
+          <button type="button" data-section="catalog">▤ &nbsp; Catalogação técnica</button>
+          <button type="button" data-section="collection">⌕ &nbsp; Busca de acervos</button>
+          <button type="button" data-section="students">♙ &nbsp; Cadastro de alunos</button>
+          <button type="button" data-section="staff">◉ &nbsp; Cadastro de servidores</button>
+          <button type="button" data-section="loans">⇄ &nbsp; Empréstimos</button>
+          <button type="button" data-section="assistant">✦ &nbsp; Assistente bibliotecário</button>
+          <button type="button" data-section="about">ⓘ &nbsp; Sobre o sistema</button>
+        </nav>
+
+        <p class="side-note">Biblioteca escolar<br>Acervo bibliográfico local</p>
+      </aside>
+
+      <div class="main">
+        <header class="topbar">
+          <div>
+            <h1 id="page-title">Visão geral</h1>
+            <p>Gestão local do acervo bibliográfico e dos cadastros de alunos.</p>
+          </div>
+          <div class="top-actions">
+            <span id="catalog-status" class="pill status-pill" role="status">Catálogo: verificando</span>
+            <span id="classifier-status" class="pill status-pill" role="status">Ollama: verificando</span>
+          </div>
+        </header>
+
+        <main class="content">
+          <section class="app-section active" id="section-overview" aria-labelledby="overview-title">
+            <div class="hero">
+              <div>
+                <p class="tag">Biblioteca inteligente • Acervo escolar</p>
+                <h2 id="overview-title">Organize o acervo e apoie a rotina da biblioteca escolar.</h2>
+                <p>
+                  Cadastre livros e alunos, mantenha os dados revisados e encontre
+                  exemplares por título, autor, tombo, ISBN ou localização.
+                </p>
+                <div class="hero-actions">
+                  <button type="button" class="button gold" data-section-link="catalog">Novo registro</button>
+                  <button type="button" class="button secondary" data-section-link="students">Cadastrar aluno</button>
+                  <button type="button" class="button primary" data-section-link="collection">Pesquisar acervo</button>
+                </div>
+              </div>
+              <div class="hero-mark" aria-hidden="true">
+                <span>📖</span>
+                <small>Conhecimento ao seu alcance</small>
+              </div>
+            </div>
+
+            <section class="stats-grid" aria-label="Resumo do sistema">
+              <article class="stat-card">
+                <span>Registros no catálogo</span>
+                <strong id="stat-total">—</strong>
+                <small>Livros cadastrados</small>
+              </article>
+              <article class="stat-card">
+                <span>Disponíveis</span>
+                <strong id="stat-available">—</strong>
+                <small>Conforme a situação registrada</small>
+              </article>
+              <article class="stat-card">
+                <span>Emprestados</span>
+                <strong id="stat-loaned">—</strong>
+                <small>Exemplares atualmente emprestados</small>
+              </article>
+              <article class="stat-card">
+                <span>Alunos cadastrados</span>
+                <strong id="stat-students">—</strong>
+                <small>Registros armazenados localmente</small>
+              </article>
+            </section>
+
+            <section class="quick-grid" aria-label="Acesso rápido">
+              <button type="button" class="quick-card" data-section-link="catalog">
+                <span class="quick-icon">＋</span>
+                <span><strong>Catalogar livro</strong><small>Adicionar dados bibliográficos</small></span>
+              </button>
+              <button type="button" class="quick-card" data-section-link="collection">
+                <span class="quick-icon">⌕</span>
+                <span><strong>Buscar no acervo</strong><small>Consultar registros existentes</small></span>
+              </button>
+              <button type="button" class="quick-card" data-section-link="students">
+                <span class="quick-icon">♙</span>
+                <span><strong>Cadastrar aluno</strong><small>Registrar ou localizar um aluno</small></span>
+              </button>
+              <button type="button" class="quick-card" data-section-link="staff">
+                <span class="quick-icon">◉</span>
+                <span><strong>Cadastrar servidor</strong><small>Nome, matrícula, endereço e cargo</small></span>
+              </button>
+              <button type="button" class="quick-card" data-section-link="loans">
+                <span class="quick-icon">⇄</span>
+                <span><strong>Emprestar acervo</strong><small>Registrar saída e devolução</small></span>
+              </button>
+              <button type="button" class="quick-card" data-section-link="assistant">
+                <span class="quick-icon">✦</span>
+                <span><strong>Falar com o assistente</strong><small>Ajuda sobre catalogação</small></span>
+              </button>
+            </section>
+
+            <aside class="notice">
+              Os dados são armazenados localmente neste computador. Confira os metadados
+              com a biblioteca antes de concluir cada registro.
+            </aside>
+          </section>
+
+          <section class="app-section" id="section-catalog" aria-labelledby="catalog-title" hidden>
+            <header class="section-title">
+              <h2 id="catalog-title">Catalogação técnica</h2>
+              <p>Preencha os dados bibliográficos e revise as informações antes de salvar.</p>
+            </header>
+
+            <form id="book-form" class="panel">
+              <input id="book-id" name="id" type="hidden">
+              <div class="form-grid">
+                <div class="field">
+                  <label for="book-tombo">Número de tombo</label>
+                  <input id="book-tombo" name="tombo" maxlength="60" autocomplete="off">
+                  <small>Opcional; se informado, deve ser único.</small>
+                </div>
+                <div class="field field-wide">
+                  <label for="book-title">Título <span aria-hidden="true">*</span></label>
+                  <input id="book-title" name="title" maxlength="300" required autocomplete="off">
+                </div>
+                <div class="field field-wide">
+                  <label for="book-author">Autor ou autores</label>
+                  <input id="book-author" name="author" maxlength="500" autocomplete="off">
+                </div>
+                <div class="field field-wide">
+                  <label for="book-secondary-responsibility">Responsabilidade secundária</label>
+                  <input id="book-secondary-responsibility" name="secondary_responsibility" maxlength="300" placeholder="Ex.: tradução, organização, ilustração">
+                </div>
+                <div class="field">
+                  <label for="book-edition">Edição</label>
+                  <input id="book-edition" name="edition" maxlength="100" placeholder="Ex.: 2. edição">
+                </div>
+                <div class="field">
+                  <label for="book-publication-place">Local de publicação</label>
+                  <input id="book-publication-place" name="publication_place" maxlength="200">
+                </div>
+                <div class="field">
+                  <label for="book-publisher">Editora</label>
+                  <input id="book-publisher" name="publisher" maxlength="200">
+                </div>
+                <div class="field">
+                  <label for="book-publication-year">Ano de publicação</label>
+                  <input id="book-publication-year" name="publication_year" maxlength="20" inputmode="numeric" placeholder="Ex.: 2024">
+                </div>
+                <div class="field field-wide">
+                  <label for="book-physical-description">Descrição física</label>
+                  <input id="book-physical-description" name="physical_description" maxlength="300" placeholder="Ex.: 250 páginas : ilustrações ; 23 cm">
+                </div>
+                <div class="field">
+                  <label for="book-isbn">ISBN</label>
+                  <input id="book-isbn" name="isbn" maxlength="20" inputmode="text" autocomplete="off">
+                </div>
+                <div class="field">
+                  <label for="book-cdd">Classificação CDD</label>
+                  <input id="book-cdd" name="cdd" maxlength="50" autocomplete="off">
+                </div>
+                <div class="field">
+                  <label for="book-cdu">Classificação CDU</label>
+                  <input id="book-cdu" name="cdu" maxlength="50" autocomplete="off">
+                </div>
+                <div class="field field-wide">
+                  <label for="book-subject">Assunto</label>
+                  <input id="book-subject" name="subject" maxlength="300" placeholder="Ex.: Literatura brasileira; amizade">
+                </div>
+                <div class="field">
+                  <label for="book-location">Localização física</label>
+                  <input id="book-location" name="location" maxlength="250" placeholder="Ex.: Estante 2, prateleira A">
+                </div>
+                <div class="field">
+                  <label for="book-status">Situação do exemplar</label>
+                  <select id="book-status" name="status">
+                    <option value="available">Disponível</option>
+                    <option value="loaned">Emprestado</option>
+                  </select>
+                  <small>Atualizada também pelos registros de empréstimo e devolução.</small>
+                </div>
+              </div>
+              <p class="form-note">Campos com * são obrigatórios. Confirme autoria e classificação com a biblioteca.</p>
+              <p id="book-form-message" class="form-message" role="status" aria-live="polite"></p>
+              <div class="actions">
+                <button id="save-book-button" class="button primary" type="submit">Salvar registro</button>
+                <button id="cancel-edit-button" class="button secondary" type="button" hidden>Cancelar edição</button>
+                <button class="button outline" type="reset">Limpar formulário</button>
+              </div>
+            </form>
+          </section>
+
+          <section class="app-section" id="section-collection" aria-labelledby="collection-title" hidden>
+            <header class="section-title">
+              <h2 id="collection-title">Busca de acervos</h2>
+              <p>Pesquise por título, autoria, tombo, ISBN, classificação ou localização.</p>
+            </header>
+
+            <section class="panel">
+              <form id="book-search-form" class="search-row">
+                <label class="sr-only" for="book-search">Pesquisar no catálogo</label>
+                <input id="book-search" name="q" maxlength="200" placeholder="Digite título, autor, ISBN ou tombo">
+                <button class="button primary" type="submit">Pesquisar</button>
+                <button id="clear-search-button" class="button outline" type="button">Limpar busca</button>
+                <a class="button outline export-button" href="/api/books.csv" download>Exportar acervo</a>
+              </form>
+              <p id="search-summary" class="subtle" role="status">Carregando registros…</p>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Tombo</th>
+                      <th scope="col">Título / autoria</th>
+                      <th scope="col">ISBN</th>
+                      <th scope="col">Classificação</th>
+                      <th scope="col">Edição e publicação</th>
+                      <th scope="col">Descrição física</th>
+                      <th scope="col">Assunto</th>
+                      <th scope="col">Localização</th>
+                      <th scope="col">Situação</th>
+                      <th scope="col"><span class="sr-only">Ações</span></th>
+                    </tr>
+                  </thead>
+                  <tbody id="book-list"></tbody>
+                </table>
+              </div>
+              <p id="book-list-empty" class="empty-state" hidden>Nenhum registro encontrado. Cadastre um livro ou tente outro termo.</p>
+            </section>
+          </section>
+
+          <section class="app-section" id="section-students" aria-labelledby="students-title" hidden>
+            <header class="section-title">
+              <h2 id="students-title">Cadastro de alunos</h2>
+              <p>Registre e consulte os alunos vinculados à biblioteca escolar.</p>
+            </header>
+
+            <div class="student-layout">
+              <form id="student-form" class="panel">
+                <input id="student-id" name="id" type="hidden">
+                <h3 id="student-form-title" class="panel-title">Novo aluno</h3>
+                <div class="form-grid">
+                  <div class="field field-wide">
+                    <label for="student-name">Nome completo <span aria-hidden="true">*</span></label>
+                    <input id="student-name" name="name" maxlength="200" required autocomplete="off">
+                  </div>
+                  <div class="field">
+                    <label for="student-code">Matrícula / código</label>
+                    <input id="student-code" name="code" maxlength="60" autocomplete="off">
+                    <small>Opcional; se informado, deve ser único.</small>
+                  </div>
+                  <div class="field">
+                    <label for="student-classroom">Turma / ano</label>
+                    <input id="student-classroom" name="classroom" maxlength="120" placeholder="Ex.: 6º ano A">
+                  </div>
+                  <div class="field">
+                    <label for="student-shift">Turno</label>
+                    <select id="student-shift" name="shift">
+                      <option value="">Selecione</option>
+                      <option value="Matutino">Matutino</option>
+                      <option value="Vespertino">Vespertino</option>
+                      <option value="Noturno">Noturno</option>
+                      <option value="Integral">Integral</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="student-guardian">Responsável</label>
+                    <input id="student-guardian" name="guardian" maxlength="200" autocomplete="off">
+                  </div>
+                  <div class="field field-wide">
+                    <label for="student-contact">Contato do responsável</label>
+                    <input id="student-contact" name="contact" maxlength="150" placeholder="Telefone ou e-mail" autocomplete="off">
+                    <small>Opcional; registre somente o contato necessário.</small>
+                  </div>
+                  <div class="field field-wide">
+                    <label for="student-street">Rua</label>
+                    <input id="student-street" name="street" maxlength="200" autocomplete="street-address">
+                  </div>
+                  <div class="field">
+                    <label for="student-house-number">Nº da casa</label>
+                    <input id="student-house-number" name="house_number" maxlength="30" autocomplete="off">
+                  </div>
+                  <div class="field">
+                    <label for="student-postal-code">CEP</label>
+                    <input id="student-postal-code" name="postal_code" maxlength="9" inputmode="numeric" placeholder="00000-000" autocomplete="postal-code">
+                  </div>
+                  <div class="field field-wide">
+                    <label for="student-neighborhood">Bairro</label>
+                    <input id="student-neighborhood" name="neighborhood" maxlength="120" autocomplete="address-level3">
+                  </div>
+                </div>
+                <p class="form-note">Endereço é opcional e fica restrito ao cadastro individual. Restrinja o acesso ao computador e ao arquivo SQLite.</p>
+                <p id="student-form-message" class="form-message" role="status" aria-live="polite"></p>
+                <div class="actions">
+                  <button id="save-student-button" class="button primary" type="submit">Salvar aluno</button>
+                  <button id="cancel-student-edit-button" class="button secondary" type="button" hidden>Cancelar edição</button>
+                  <button class="button outline" type="reset">Limpar formulário</button>
+                </div>
+              </form>
+
+              <aside class="student-assistant panel" aria-labelledby="student-helper-title">
+                <div class="student-helper-heading">
+                  <span class="assistant-avatar" aria-hidden="true">✦</span>
+                  <div>
+                    <h3 id="student-helper-title">Ajuda para o cadastro</h3>
+                    <p>Orientações locais sobre os campos</p>
+                  </div>
+                </div>
+                <div id="student-help-messages" class="messages student-help-messages" role="log" aria-live="polite">
+                  <article class="message assistant-message">
+                    <span class="message-avatar" aria-hidden="true">✦</span>
+                    <div class="message-content"><p>Posso explicar os campos e ajudar a organizar o preenchimento. Não preciso dos dados pessoais do aluno.</p></div>
+                  </article>
+                </div>
+                <div class="student-help-suggestions" aria-label="Ajuda rápida">
+                  <button class="suggestion" type="button" data-student-help="matrícula">Matrícula</button>
+                  <button class="suggestion" type="button" data-student-help="turno">Turno</button>
+                  <button class="suggestion" type="button" data-student-help="responsável">Responsável</button>
+                </div>
+                <form id="student-help-form" class="composer">
+                  <label class="sr-only" for="student-help-input">Pergunte sobre o formulário de alunos</label>
+                  <input id="student-help-input" maxlength="300" placeholder="Pergunte sobre os campos..." autocomplete="off" required>
+                  <button class="send-button" type="submit" aria-label="Consultar ajuda local">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5 21 12 4.5 4.5 4 10l11 2-11 2 .5 5.5Z"></path></svg>
+                  </button>
+                </form>
+                <p class="privacy-note">Esta ajuda funciona no navegador e não envia perguntas ao Ollama. Não inclua nomes, matrículas, contatos ou endereços na pergunta.</p>
+              </aside>
+            </div>
+
+            <section class="panel student-list-panel">
+              <h3 class="panel-title">Alunos cadastrados</h3>
+              <form id="student-search-form" class="search-row">
+                <label class="sr-only" for="student-search">Buscar por nome, matrícula ou turma</label>
+                <input id="student-search" name="q" maxlength="200" placeholder="Buscar por nome, matrícula ou turma">
+                <button class="button primary" type="submit">Pesquisar</button>
+                <button id="clear-student-search-button" class="button outline" type="button">Limpar busca</button>
+                <a class="button outline export-button" href="/api/students.csv" download>Exportar alunos</a>
+              </form>
+              <p id="student-search-summary" class="subtle" role="status">Carregando alunos…</p>
+              <div class="table-wrap">
+                <table class="student-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Nome</th>
+                      <th scope="col">Matrícula</th>
+                      <th scope="col">Turma</th>
+                      <th scope="col">Turno</th>
+                      <th scope="col">Responsável</th>
+                      <th scope="col"><span class="sr-only">Ações</span></th>
+                    </tr>
+                  </thead>
+                  <tbody id="student-list"></tbody>
+                </table>
+              </div>
+              <p id="student-list-empty" class="empty-state" hidden>Nenhum aluno encontrado. Cadastre um aluno ou tente outro termo.</p>
+            </section>
+          </section>
+
+          <section class="app-section" id="section-staff" aria-labelledby="staff-title" hidden>
+            <header class="section-title">
+              <h2 id="staff-title">Cadastro de servidores</h2>
+              <p>Cadastre os servidores responsáveis pela biblioteca e o telefone de contato para os alunos.</p>
+            </header>
+
+            <form id="staff-form" class="panel">
+              <input id="staff-id" name="id" type="hidden">
+              <h3 id="staff-form-title" class="panel-title">Novo servidor</h3>
+              <div class="form-grid">
+                <div class="field field-wide">
+                  <label for="staff-name">Nome <span aria-hidden="true">*</span></label>
+                  <input id="staff-name" name="name" maxlength="200" required autocomplete="off">
+                </div>
+                <div class="field">
+                  <label for="staff-registration">Matrícula <span aria-hidden="true">*</span></label>
+                  <input id="staff-registration" name="registration" maxlength="60" required autocomplete="off">
+                </div>
+                <div class="field">
+                  <label for="staff-phone">Telefone de contato</label>
+                  <input id="staff-phone" name="phone" type="tel" maxlength="40" autocomplete="tel">
+                </div>
+                <div class="field">
+                  <label for="staff-position">Cargo</label>
+                  <input id="staff-position" name="position" maxlength="120" autocomplete="off">
+                </div>
+                <div class="field field-wide">
+                  <label for="staff-street">Rua</label>
+                  <input id="staff-street" name="street" maxlength="200" autocomplete="street-address">
+                </div>
+                <div class="field">
+                  <label for="staff-house-number">Nº da casa</label>
+                  <input id="staff-house-number" name="house_number" maxlength="30" autocomplete="off">
+                </div>
+                <div class="field">
+                  <label for="staff-postal-code">CEP</label>
+                  <input id="staff-postal-code" name="postal_code" maxlength="9" inputmode="numeric" placeholder="00000-000" autocomplete="postal-code">
+                </div>
+                <div class="field field-wide">
+                  <label for="staff-neighborhood">Bairro</label>
+                  <input id="staff-neighborhood" name="neighborhood" maxlength="120" autocomplete="address-level3">
+                </div>
+              </div>
+              <p id="staff-form-message" class="form-message" role="status" aria-live="polite"></p>
+              <div class="actions">
+                <button id="save-staff-button" class="button primary" type="submit">Salvar servidor</button>
+                <button id="cancel-staff-edit-button" class="button secondary" type="button" hidden>Cancelar edição</button>
+                <button class="button outline" type="reset">Limpar formulário</button>
+              </div>
+            </form>
+
+            <section class="panel student-list-panel">
+              <h3 class="panel-title">Servidores cadastrados</h3>
+              <form id="staff-search-form" class="search-row">
+                <label class="sr-only" for="staff-search">Buscar servidor</label>
+                <input id="staff-search" maxlength="200" placeholder="Nome, matrícula, cargo ou telefone">
+                <button class="button primary" type="submit">Pesquisar</button>
+                <button id="clear-staff-search-button" class="button outline" type="button">Limpar busca</button>
+              </form>
+              <p id="staff-search-summary" class="subtle" role="status">Carregando servidores…</p>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Nome</th>
+                      <th scope="col">Matrícula</th>
+                      <th scope="col">Cargo</th>
+                      <th scope="col">Telefone</th>
+                      <th scope="col">Endereço</th>
+                      <th scope="col"><span class="sr-only">Ações</span></th>
+                    </tr>
+                  </thead>
+                  <tbody id="staff-list"></tbody>
+                </table>
+              </div>
+              <p id="staff-list-empty" class="empty-state" hidden>Nenhum servidor encontrado.</p>
+            </section>
+
+            <section class="panel" aria-labelledby="staff-handoffs-title">
+              <h3 id="staff-handoffs-title" class="panel-title">Atendimentos do chat</h3>
+              <p id="staff-handoffs-summary" class="subtle" role="status">Carregando atendimentos…</p>
+              <div id="staff-handoffs-list" class="handoff-list"></div>
+              <p id="staff-handoffs-empty" class="empty-state" hidden>Nenhum atendimento aguardando resposta.</p>
+            </section>
+
+          </section>
+
+          <section class="app-section" id="section-loans" aria-labelledby="loans-title" hidden>
+            <header class="section-title">
+              <h2 id="loans-title">Empréstimos do acervo</h2>
+              <p>Selecione um livro disponível e o aluno responsável pela retirada.</p>
+            </header>
+
+            <div class="student-layout">
+              <form id="loan-form" class="panel">
+                <h3 class="panel-title">Novo empréstimo</h3>
+                <div class="form-grid">
+                  <div class="field field-wide">
+                    <label for="loan-book">Livro disponível <span aria-hidden="true">*</span></label>
+                    <select id="loan-book" name="livro_id" required>
+                      <option value="">Carregando acervo...</option>
+                    </select>
+                  </div>
+                  <div class="field field-wide">
+                    <label for="loan-student">Aluno <span aria-hidden="true">*</span></label>
+                    <select id="loan-student" name="aluno_id" required>
+                      <option value="">Carregando alunos...</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="loan-date">Data do empréstimo</label>
+                    <input id="loan-date" name="data_emprestimo" type="date" required>
+                  </div>
+                  <div class="field">
+                    <label for="loan-due-date">Previsão de devolução</label>
+                    <input id="loan-due-date" name="data_entrega" type="date">
+                  </div>
+                </div>
+                <p class="form-note">O livro ficará marcado como emprestado até que a devolução seja registrada.</p>
+                <p id="loan-form-message" class="form-message" role="status" aria-live="polite"></p>
+                <div class="actions">
+                  <button id="register-loan-button" class="button primary" type="submit">Registrar empréstimo</button>
+                  <button class="button outline" type="reset">Limpar</button>
+                </div>
+              </form>
+
+              <aside class="notice">
+                Confira a identificação do aluno e a devolução prevista antes de confirmar a retirada.
+              </aside>
+            </div>
+
+            <section class="panel student-list-panel">
+              <h3 class="panel-title">Histórico de empréstimos</h3>
+              <p id="loan-list-summary" class="subtle" role="status">Carregando empréstimos…</p>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Livro</th>
+                      <th scope="col">Aluno</th>
+                      <th scope="col">Empréstimo</th>
+                      <th scope="col">Previsão</th>
+                      <th scope="col">Devolução</th>
+                      <th scope="col">Situação</th>
+                      <th scope="col"><span class="sr-only">Ações</span></th>
+                    </tr>
+                  </thead>
+                  <tbody id="loan-list"></tbody>
+                </table>
+              </div>
+              <p id="loan-list-empty" class="empty-state" hidden>Nenhum empréstimo registrado.</p>
+            </section>
+          </section>
+
+          <section class="app-section" id="section-assistant" aria-labelledby="assistant-title" hidden>
+            <header class="section-title">
+              <h2 id="assistant-title">Assistente bibliotecário</h2>
+              <p>Orientações sobre campos, catalogação e uso do acervo.</p>
+            </header>
+            <section class="chat-card" aria-label="Conversa com o assistente">
+              <header class="chat-header">
+                <div class="assistant-avatar" aria-hidden="true">📚</div>
+                <div class="assistant-details">
+                  <h3>Assistente Bibliotecário Virtual</h3>
+                  <p><span class="online-dot" aria-hidden="true"></span> Ajuda para catalogação</p>
+                </div>
+              </header>
+              <div id="chat-messages" class="messages" role="log" aria-live="polite" aria-label="Mensagens da conversa">
+                <article class="message assistant-message">
+                  <span class="message-avatar" aria-hidden="true">📚</span>
+                  <div class="message-content"><p>Olá! Posso orientar sobre catalogação e buscar no acervo. Também posso cadastrar alunos, registrar empréstimos ou devoluções por aqui.</p></div>
+                </article>
+              </div>
+              <div id="chat-workflow-actions" class="suggestions chat-workflow-actions" role="group" aria-label="Ações do atendimento" hidden></div>
+              <div class="suggestions" aria-label="Perguntas sugeridas">
+                <button class="suggestion" type="button" data-chat-prompt="Como pesquisar um livro no acervo?">Como pesquisar?</button>
+                <button class="suggestion" type="button" data-chat-workflow="student">Cadastrar aluno</button>
+                <button class="suggestion" type="button" data-chat-workflow="loan">Solicitar empréstimo</button>
+                <button class="suggestion" type="button" data-chat-workflow="return">Devolver livro</button>
+                <button class="suggestion" type="button" id="chat-catalog-search-toggle">Buscar por autor no acervo</button>
+              </div>
+              <form id="chat-catalog-search-form" class="composer chat-catalog-search" hidden>
+                <label class="sr-only" for="chat-catalog-author">Nome do autor para buscar no acervo</label>
+                <input id="chat-catalog-author" maxlength="200" placeholder="Digite o nome do autor..." autocomplete="off" required>
+                <button id="chat-catalog-search-button" class="button primary" type="submit">Buscar</button>
+              </form>
+              <form id="chat-form" class="composer">
+                <label class="sr-only" for="chat-input">Escreva sua pergunta</label>
+                <input id="chat-input" name="message" maxlength="2000" placeholder="Escreva sua pergunta..." autocomplete="off" required>
+                <button id="chat-send-button" class="send-button" type="submit" aria-label="Enviar pergunta">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5 21 12 4.5 4.5 4 10l11 2-11 2 .5 5.5Z"></path></svg>
+                </button>
+              </form>
+              <p class="privacy-note">Cadastros, empréstimos e devoluções só são salvos após confirmação. Mensagens encaminhadas ao bibliotecário ficam no banco local. Os dados não são enviados ao Ollama.</p>
+            </section>
+          </section>
+
+          <section class="app-section" id="section-about" aria-labelledby="about-title" hidden>
+            <header class="section-title">
+              <h2 id="about-title">Sobre o sistema</h2>
+              <p>Assistente Bibliotecário Virtual — apoio ao registro e à consulta bibliográfica.</p>
+            </header>
+            <article class="panel about-panel">
+              <h3>Armazenamento local</h3>
+              <p>Os registros ficam em um banco SQLite no computador que executa o servidor. Faça cópias de segurança do arquivo de catálogo regularmente.</p>
+              <h3>Cadastro de alunos e privacidade</h3>
+              <p>O contato do responsável é opcional e não aparece na listagem nem na exportação de alunos. Os dados de cadastro e as mensagens encaminhadas ao bibliotecário ficam no banco local e não são enviados ao Ollama. A área de atendimento e os telefones dos servidores podem ser vistos por quem acessa o sistema; não há autenticação nem criptografia nesta versão, portanto restrinja o acesso ao computador e ao arquivo SQLite à equipe autorizada.</p>
+              <h3>Revisão dos dados</h3>
+              <p>O sistema organiza os campos, mas não valida a autoridade bibliográfica de uma autoria, edição, ISBN ou classificação. A equipe da biblioteca deve revisar cada registro.</p>
+              <h3>Limites desta versão</h3>
+              <p>Esta versão controla empréstimos locais e devoluções, mas não controla multas, pagamentos, sincronização em nuvem ou consulta a provedores externos de ISBN.</p>
+            </article>
+          </section>
+        </main>
+
+        <footer class="page-footer">
+          <strong>Assistente Bibliotecário Virtual</strong>
+          <span>Catálogo local • Apoio à biblioteca</span>
+        </footer>
+      </div>
+    </div>
+  </body>
+</html>

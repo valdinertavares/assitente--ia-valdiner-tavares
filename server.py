@@ -9,6 +9,9 @@ import unicodedata
 import uuid
 import csv
 import io
+import hashlib
+import hmac
+import secrets
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -77,9 +80,11 @@ VALID_INTENTS = frozenset(INTENT_DESCRIPTIONS)
 STATIC_ASSETS = {
     "/": ("web/index.html", "text/html; charset=utf-8"),
     "/aluno": ("web/student.html", "text/html; charset=utf-8"),
+    "/login": ("web/login.html", "text/html; charset=utf-8"),
     "/styles.css": ("web/styles.css", "text/css; charset=utf-8"),
     "/app.js": ("web/app.js", "text/javascript; charset=utf-8"),
     "/student.js": ("web/student.js", "text/javascript; charset=utf-8"),
+    "/login.js": ("web/login.js", "text/javascript; charset=utf-8"),
 }
 LOGGER = logging.getLogger("webcatalog")
 
@@ -137,6 +142,12 @@ class SlidingWindowRateLimiter:
 CHAT_RATE_LIMITER = SlidingWindowRateLimiter(
     RATE_LIMIT_REQUESTS, RATE_LIMIT_WINDOW_SECONDS
 )
+
+SESSIONS = {}
+SESSIONS_LOCK = threading.Lock()
+SESSION_COOKIE_NAME = "library_session"
+STUDENT_SESSION_COOKIE_NAME = "student_session"
+SESSION_MAX_AGE_SECONDS = 8 * 60 * 60
 
 
 def load_env_file(path=ROOT / ".env"):
@@ -236,6 +247,8 @@ def initialize_database(database_path=DATABASE_PATH):
                 id TEXT PRIMARY KEY,
                 name TEXT NOT NULL,
                 code TEXT UNIQUE,
+                password_salt TEXT NOT NULL DEFAULT '',
+                password_hash TEXT NOT NULL DEFAULT '',
                 classroom TEXT NOT NULL DEFAULT '',
                 shift TEXT NOT NULL DEFAULT ''
                     CHECK (shift IN ('', 'Matutino', 'Vespertino', 'Noturno', 'Integral')),
@@ -259,6 +272,8 @@ def initialize_database(database_path=DATABASE_PATH):
             ("house_number", "TEXT NOT NULL DEFAULT ''"),
             ("postal_code", "TEXT NOT NULL DEFAULT ''"),
             ("neighborhood", "TEXT NOT NULL DEFAULT ''"),
+            ("password_salt", "TEXT NOT NULL DEFAULT ''"),
+            ("password_hash", "TEXT NOT NULL DEFAULT ''"),
         ):
             if column not in student_columns:
                 connection.execute(f"ALTER TABLE students ADD COLUMN {column} {definition}")
@@ -292,6 +307,9 @@ def initialize_database(database_path=DATABASE_PATH):
                 id TEXT PRIMARY KEY,
                 name TEXT NOT NULL,
                 registration TEXT UNIQUE,
+                cpf TEXT UNIQUE,
+                password_salt TEXT NOT NULL DEFAULT '',
+                password_hash TEXT NOT NULL DEFAULT '',
                 address TEXT NOT NULL DEFAULT '',
                 position TEXT NOT NULL DEFAULT '',
                 street TEXT NOT NULL DEFAULT '',
@@ -314,11 +332,18 @@ def initialize_database(database_path=DATABASE_PATH):
             ("postal_code", "TEXT NOT NULL DEFAULT ''"),
             ("neighborhood", "TEXT NOT NULL DEFAULT ''"),
             ("phone", "TEXT NOT NULL DEFAULT ''"),
+            ("cpf", "TEXT NOT NULL DEFAULT ''"),
+            ("password_salt", "TEXT NOT NULL DEFAULT ''"),
+            ("password_hash", "TEXT NOT NULL DEFAULT ''"),
         ):
             if column not in staff_columns:
                 connection.execute(f"ALTER TABLE staff ADD COLUMN {column} {definition}")
         connection.execute(
             "CREATE INDEX IF NOT EXISTS idx_staff_name ON staff(name COLLATE NOCASE)"
+        )
+        connection.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_staff_cpf ON staff(cpf) "
+            "WHERE cpf <> ''"
         )
         connection.execute(
             """
@@ -383,7 +408,10 @@ def normalize_book(payload):
 
 
 def row_to_book(row):
-    return dict(row)
+    result = dict(row)
+    result.pop("password_salt", None)
+    result.pop("password_hash", None)
+    return result
 
 
 def get_books(query="", database_path=DATABASE_PATH):
@@ -852,6 +880,116 @@ def get_student(student_id, database_path=DATABASE_PATH):
     return dict(row)
 
 
+def register_student(payload, database_path=DATABASE_PATH):
+    if not isinstance(payload, dict):
+        raise RequestError("Envie os dados do aluno em formato válido.")
+    name = payload.get("name", "")
+    code = payload.get("code", "")
+    password = payload.get("password", "")
+    classroom = payload.get("classroom", "")
+    if not isinstance(name, str) or not name.strip():
+        raise RequestError("Informe o nome completo do aluno.")
+    if not isinstance(code, str) or not code.strip():
+        raise RequestError("Informe a matrícula do aluno.")
+    if not isinstance(password, str):
+        raise RequestError("Informe uma senha válida.")
+    validate_staff_password(password)
+    student_payload = {
+        "name": name,
+        "code": code,
+        "classroom": classroom if isinstance(classroom, str) else "",
+        "shift": "",
+    }
+    student = save_student(student_payload, database_path)
+    password_salt, password_hash = hash_staff_password(password)
+    with database_connection(database_path) as connection:
+        connection.execute(
+            "UPDATE students SET password_salt = ?, password_hash = ? WHERE id = ?",
+            (password_salt, password_hash, student["id"]),
+        )
+        row = connection.execute(
+            "SELECT * FROM students WHERE id = ?", (student["id"],)
+        ).fetchone()
+    result = dict(row)
+    result.pop("password_salt", None)
+    result.pop("password_hash", None)
+    return result
+
+
+def authenticate_student(code, password, database_path=DATABASE_PATH):
+    if not isinstance(code, str) or not code.strip() or not password:
+        raise RequestError("Informe matrícula e senha.", 401)
+    with database_connection(database_path) as connection:
+        row = connection.execute(
+            "SELECT * FROM students WHERE code = ?", (code.strip(),)
+        ).fetchone()
+    if row is None or not verify_staff_password(
+        password, row["password_salt"], row["password_hash"]
+    ):
+        raise RequestError("Matrícula ou senha inválidos.", 401)
+    result = dict(row)
+    result.pop("password_salt", None)
+    result.pop("password_hash", None)
+    return result
+
+
+def normalize_cpf(value):
+    if not isinstance(value, str):
+        return ""
+    return re.sub(r"\D", "", value.strip())
+
+
+def valid_cpf(cpf):
+    if not re.fullmatch(r"\d{11}", cpf or ""):
+        return False
+    if cpf == cpf[0] * 11:
+        return False
+    for length in (9, 10):
+        total = sum(int(cpf[index]) * (length + 1 - index) for index in range(length))
+        remainder = (total * 10) % 11
+        digit = 0 if remainder == 10 else remainder
+        if digit != int(cpf[length]):
+            return False
+    return True
+
+
+def validate_staff_password(password):
+    if len(password) > 200:
+        raise RequestError("A senha é muito longa.")
+    letters = sum(character.isascii() and character.isalpha() for character in password)
+    digits = sum(character.isascii() and character.isdigit() for character in password)
+    symbols = sum(
+        not (character.isascii() and (character.isalnum() or character.isspace()))
+        for character in password
+    )
+    if not 1 <= letters <= 6:
+        raise RequestError("A senha deve ter de 1 a 6 letras.")
+    if symbols != 1:
+        raise RequestError("A senha deve conter exatamente 1 símbolo.")
+    if digits not in (2, 6):
+        raise RequestError("A senha deve conter exatamente 2 ou 6 números.")
+    if letters + digits + symbols != len(password):
+        raise RequestError("A senha deve conter apenas letras, números e 1 símbolo.")
+    return True
+
+
+def hash_staff_password(password):
+    salt = secrets.token_hex(16)
+    derived = hashlib.pbkdf2_hmac(
+        "sha256", password.encode("utf-8"), salt.encode("ascii"), 200_000
+    )
+    return salt, derived.hex()
+
+
+def verify_staff_password(password, salt, password_hash):
+    if not password or not salt or not password_hash:
+        return False
+    derived = hashlib.pbkdf2_hmac(
+        "sha256", password.encode("utf-8"), salt.encode("ascii"), 200_000
+    )
+    return hmac.compare_digest(derived.hex(), password_hash)
+
+
 def normalize_staff(payload):
     if not isinstance(payload, dict):
         raise RequestError("Envie os dados do servidor em formato válido.")
@@ -860,6 +998,9 @@ def normalize_staff(payload):
         "nome",
         "registration",
         "matricula",
+        "cpf",
+        "password",
+        "senha",
         "address",
         "endereco",
         "position",
@@ -888,6 +1029,8 @@ def normalize_staff(payload):
 
     name = text(("name", "nome"), 200)
     registration = text(("registration", "matricula"), 60)
+    cpf = normalize_cpf(text(("cpf",), 14))
+    password = text(("password", "senha"), 200)
     legacy_address = text(("address", "endereco"), 300)
     position = text(("position", "cargo"), 120)
     phone = text(("phone", "telefone"), 40)
@@ -896,9 +1039,17 @@ def normalize_staff(payload):
         raise RequestError("Informe o nome do servidor.")
     if not registration:
         raise RequestError("Informe a matrícula do servidor.")
+    if not cpf:
+        raise RequestError("Informe o CPF do servidor.")
+    if not valid_cpf(cpf):
+        raise RequestError("Informe um CPF válido.")
+    if password:
+        validate_staff_password(password)
     return {
         "name": name,
         "registration": registration,
+        "cpf": cpf,
+        "password": password,
         "address": format_address_fields(address_fields) or legacy_address,
         "position": position,
         "phone": phone,
@@ -907,24 +1058,53 @@ def normalize_staff(payload):
 
 
 def save_staff(payload, database_path=DATABASE_PATH, staff_id=None):
-    staff = normalize_staff(payload)
+    payload_for_update = payload
+    if staff_id is not None and isinstance(payload, dict):
+        with database_connection(database_path) as connection:
+            existing_row = connection.execute(
+                "SELECT cpf FROM staff WHERE id = ?", (staff_id,)
+            ).fetchone()
+        if existing_row is not None:
+            payload_for_update = dict(payload)
+            payload_for_update.setdefault("cpf", existing_row["cpf"] or "")
+    staff = normalize_staff(payload_for_update)
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     try:
         with database_connection(database_path) as connection:
+            existing = None
+            if staff_id is not None:
+                existing = connection.execute(
+                    "SELECT * FROM staff WHERE id = ?", (staff_id,)
+                ).fetchone()
+                if existing is None:
+                    raise StaffNotFoundError("Cadastro de servidor não encontrado.")
+            if staff["password"]:
+                password_salt, password_hash = hash_staff_password(staff["password"])
+            elif existing is not None:
+                password_salt = existing["password_salt"]
+                password_hash = existing["password_hash"]
+                if not password_salt or not password_hash:
+                    raise RequestError("Defina uma senha válida para este servidor.")
+            else:
+                raise RequestError("Defina uma senha válida para este servidor.")
             if staff_id is None:
                 staff_id = uuid.uuid4().hex
                 connection.execute(
                     """
                     INSERT INTO staff (
-                        id, name, registration, address, position,
+                        id, name, registration, cpf, password_salt, password_hash,
+                        address, position,
                         street, house_number, postal_code, neighborhood,
                         phone, created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         staff_id,
                         staff["name"],
                         staff["registration"],
+                        staff["cpf"],
+                        password_salt,
+                        password_hash,
                         staff["address"],
                         staff["position"],
                         staff["street"],
@@ -940,7 +1120,9 @@ def save_staff(payload, database_path=DATABASE_PATH, staff_id=None):
                 cursor = connection.execute(
                     """
                     UPDATE staff
-                    SET name = ?, registration = ?, address = ?, position = ?,
+                    SET name = ?, registration = ?, cpf = ?,
+                        password_salt = ?, password_hash = ?,
+                        address = ?, position = ?,
                         street = ?, house_number = ?, postal_code = ?, neighborhood = ?,
                         phone = ?, updated_at = ?
                     WHERE id = ?
@@ -948,6 +1130,9 @@ def save_staff(payload, database_path=DATABASE_PATH, staff_id=None):
                     (
                         staff["name"],
                         staff["registration"],
+                        staff["cpf"],
+                        password_salt,
+                        password_hash,
                         staff["address"],
                         staff["position"],
                         staff["street"],
@@ -966,6 +1151,8 @@ def save_staff(payload, database_path=DATABASE_PATH, staff_id=None):
             ).fetchone()
     except sqlite3.IntegrityError as error:
         if "staff.registration" in str(error) or "UNIQUE constraint failed" in str(error):
+            if "cpf" in str(error):
+                raise RequestError("Já existe um servidor com esse CPF.", 409) from error
             raise RequestError("Já existe um servidor com essa matrícula.", 409) from error
         raise
     return dict(row)
@@ -978,20 +1165,163 @@ def get_staff(query="", database_path=DATABASE_PATH):
             pattern = f"%{search}%"
             rows = connection.execute(
                 """
-                SELECT * FROM staff
+                    SELECT * FROM staff
                 WHERE normalize_for_search(name) LIKE normalize_for_search(?)
                    OR normalize_for_search(registration) LIKE normalize_for_search(?)
                    OR normalize_for_search(position) LIKE normalize_for_search(?)
                    OR normalize_for_search(phone) LIKE normalize_for_search(?)
+                       OR normalize_for_search(COALESCE(cpf, '')) LIKE normalize_for_search(?)
                 ORDER BY name COLLATE NOCASE, id
                 """,
-                (pattern, pattern, pattern, pattern),
+                    (pattern, pattern, pattern, pattern, pattern),
             ).fetchall()
         else:
             rows = connection.execute(
                 "SELECT * FROM staff ORDER BY name COLLATE NOCASE, id"
             ).fetchall()
-    return [dict(row) for row in rows]
+    staff = []
+    for row in rows:
+        item = dict(row)
+        item.pop("password_salt", None)
+        item.pop("password_hash", None)
+        staff.append(item)
+    return staff
+
+
+def authenticate_staff(cpf, password, database_path=DATABASE_PATH):
+    normalized_cpf = normalize_cpf(cpf)
+    if not normalized_cpf or not password:
+        raise RequestError("Informe CPF e senha.", 401)
+    with database_connection(database_path) as connection:
+        row = connection.execute(
+            "SELECT * FROM staff WHERE cpf = ?", (normalized_cpf,)
+        ).fetchone()
+    if row is None or not verify_staff_password(
+        password, row["password_salt"], row["password_hash"]
+    ):
+        raise RequestError("CPF ou senha inválidos.", 401)
+    return dict(row)
+
+
+def reset_staff_password(cpf, registration, password, database_path=DATABASE_PATH):
+    normalized_cpf = normalize_cpf(cpf)
+    normalized_registration = (registration or "").strip()
+    if not normalized_cpf or not normalized_registration or not password:
+        raise RequestError("Informe CPF, matrícula e nova senha.", 400)
+    if not valid_cpf(normalized_cpf):
+        raise RequestError("Informe um CPF válido.", 400)
+    validate_staff_password(password)
+    password_salt, password_hash = hash_staff_password(password)
+    with database_connection(database_path) as connection:
+        cursor = connection.execute(
+            """
+            UPDATE staff
+            SET password_salt = ?, password_hash = ?, updated_at = ?
+            WHERE cpf = ? AND registration = ?
+            """,
+            (
+                password_salt,
+                password_hash,
+                datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                normalized_cpf,
+                normalized_registration,
+            ),
+        )
+    if cursor.rowcount == 0:
+        raise RequestError("CPF ou matrícula não conferem com um servidor cadastrado.", 401)
+    return True
+
+
+def create_session(staff_id, role="staff"):
+    token = secrets.token_urlsafe(32)
+    with SESSIONS_LOCK:
+        SESSIONS[token] = {
+            "staff_id": staff_id if role == "staff" else None,
+            "student_id": staff_id if role == "student" else None,
+            "role": role,
+            "expires_at": time.monotonic() + SESSION_MAX_AGE_SECONDS,
+        }
+    return token
+
+
+def destroy_session(token):
+    if token:
+        with SESSIONS_LOCK:
+            SESSIONS.pop(token, None)
+
+
+def get_session_staff_id(cookie_header):
+    if not cookie_header:
+        return None
+    token = None
+    for item in cookie_header.split(";"):
+        name, separator, value = item.strip().partition("=")
+        if separator and name == SESSION_COOKIE_NAME:
+            token = value
+            break
+    if not token:
+        return None
+    with SESSIONS_LOCK:
+        session = SESSIONS.get(token)
+        if session is None:
+            return None
+        if session["expires_at"] <= time.monotonic():
+            SESSIONS.pop(token, None)
+            return None
+        return session["staff_id"] if session.get("role") == "staff" else None
+
+
+def get_authenticated_staff(handler):
+    staff_id = get_session_staff_id(handler.headers.get("Cookie"))
+    if not staff_id:
+        return None
+    with database_connection(handler.database_path) as connection:
+        row = connection.execute(
+            "SELECT * FROM staff WHERE id = ?", (staff_id,)
+        ).fetchone()
+    if row is None:
+        return None
+    staff = dict(row)
+    for field in ("password_salt", "password_hash"):
+        staff.pop(field, None)
+    return staff
+
+
+def get_session_student_id(cookie_header):
+    if not cookie_header:
+        return None
+    token = None
+    for item in cookie_header.split(";"):
+        name, separator, value = item.strip().partition("=")
+        if separator and name == STUDENT_SESSION_COOKIE_NAME:
+            token = value
+            break
+    if not token:
+        return None
+    with SESSIONS_LOCK:
+        session = SESSIONS.get(token)
+        if session is None:
+            return None
+        if session["expires_at"] <= time.monotonic():
+            SESSIONS.pop(token, None)
+            return None
+        return session["student_id"] if session.get("role") == "student" else None
+
+
+def get_authenticated_student(handler):
+    student_id = get_session_student_id(handler.headers.get("Cookie"))
+    if not student_id:
+        return None
+    with database_connection(handler.database_path) as connection:
+        row = connection.execute(
+            "SELECT * FROM students WHERE id = ?", (student_id,)
+        ).fetchone()
+    if row is None:
+        return None
+    student = dict(row)
+    student.pop("password_salt", None)
+    student.pop("password_hash", None)
+    return student
 
 
 def get_chat_handoff(handoff_id, database_path=DATABASE_PATH):
@@ -1702,6 +2032,63 @@ class CatalogHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         parsed = urlsplit(self.path)
+        staff = get_authenticated_staff(self)
+        student = get_authenticated_student(self)
+        if parsed.path == "/login":
+            if staff:
+                self.send_response(302)
+                self.send_header("Location", "/")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                return
+            if student:
+                self.send_response(302)
+                self.send_header("Location", "/aluno")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                return
+        if parsed.path == "/aluno" and not student:
+            self.send_response(302)
+            self.send_header("Location", "/login")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            return
+        elif parsed.path in (
+            "/",
+            "/app.js",
+            "/api/books",
+            "/api/students",
+            "/api/staff",
+            "/api/emprestimos",
+            "/api/books.csv",
+            "/api/students.csv",
+            "/api/chat/atendimentos",
+        ) and not staff:
+            if parsed.path == "/":
+                self.send_response(302)
+                self.send_header("Location", "/login")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                return
+            self._send_error_message(401, "Faça login para acessar esta área.")
+            return
+        if parsed.path == "/api/auth/me":
+            if staff:
+                self._send_json(200, {"staff": staff})
+            else:
+                self._send_error_message(401, "Não autenticado.")
+            return
+        public_api_paths = {
+            "/api/health",
+            "/api/acervo/publico",
+            "/api/acervo/disponiveis",
+            "/api/chat/acervo",
+            "/api/chat",
+            "/api/chat/solicitacoes",
+        }
+        if parsed.path.startswith("/api/") and parsed.path not in public_api_paths and not staff:
+            self._send_error_message(401, "Faça login para acessar esta área.")
+            return
         if parsed.path == "/api/health":
             base_url = os.environ.get(
                 "OLLAMA_BASE_URL", DEFAULT_OLLAMA_BASE_URL
@@ -1872,6 +2259,197 @@ class CatalogHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlsplit(self.path).path
+        if path == "/api/auth/student/logout":
+            cookie_header = self.headers.get("Cookie")
+            token = None
+            if cookie_header:
+                for item in cookie_header.split(";"):
+                    name, separator, value = item.strip().partition("=")
+                    if separator and name == STUDENT_SESSION_COOKIE_NAME:
+                        token = value
+                        break
+            destroy_session(token)
+            body = b'{"logout":true}'
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header(
+                "Set-Cookie",
+                f"{STUDENT_SESSION_COOKIE_NAME}=; HttpOnly; SameSite=Strict; "
+                "Max-Age=0; Path=/",
+            )
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if path == "/api/auth/student/register":
+            try:
+                payload = self._read_json()
+                registered_student = register_student(payload, self.database_path)
+            except RequestError as error:
+                self._send_error_message(error.status, str(error))
+            except sqlite3.Error:
+                LOGGER.exception("Falha ao cadastrar aluno.")
+                self._send_error_message(500, "Não foi possível cadastrar o aluno.")
+            else:
+                token = create_session(registered_student["id"], role="student")
+                body = json.dumps(
+                    {"student": registered_student}, ensure_ascii=False
+                ).encode("utf-8")
+                self.send_response(201)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header(
+                    "Set-Cookie",
+                    f"{STUDENT_SESSION_COOKIE_NAME}={token}; HttpOnly; "
+                    f"SameSite=Strict; Max-Age={SESSION_MAX_AGE_SECONDS}; Path=/",
+                )
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(body)
+            return
+        if path == "/api/auth/student/login":
+            try:
+                payload = self._read_json()
+                if not isinstance(payload, dict):
+                    raise RequestError("Envie os dados de login em formato válido.")
+                logged_student = authenticate_student(
+                    payload.get("code", ""),
+                    payload.get("password", ""),
+                    self.database_path,
+                )
+            except RequestError as error:
+                self._send_error_message(error.status, str(error))
+            except sqlite3.Error:
+                LOGGER.exception("Falha ao autenticar aluno.")
+                self._send_error_message(500, "Não foi possível fazer login.")
+            else:
+                token = create_session(logged_student["id"], role="student")
+                body = json.dumps(
+                    {"student": logged_student}, ensure_ascii=False
+                ).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header(
+                    "Set-Cookie",
+                    f"{STUDENT_SESSION_COOKIE_NAME}={token}; HttpOnly; "
+                    f"SameSite=Strict; Max-Age={SESSION_MAX_AGE_SECONDS}; Path=/",
+                )
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(body)
+            return
+        if path == "/api/auth/reset-password":
+            try:
+                payload = self._read_json()
+                if not isinstance(payload, dict):
+                    raise RequestError("Envie os dados em formato válido.")
+                reset_staff_password(
+                    payload.get("cpf", ""),
+                    payload.get("registration", ""),
+                    payload.get("password", ""),
+                    self.database_path,
+                )
+            except RequestError as error:
+                self._send_error_message(error.status, str(error))
+            except sqlite3.Error:
+                LOGGER.exception("Falha ao cadastrar nova senha.")
+                self._send_error_message(500, "Não foi possível cadastrar a nova senha.")
+            else:
+                self._send_json(200, {"reset": True})
+            return
+        if path == "/api/auth/register":
+            try:
+                payload = self._read_json()
+                if not isinstance(payload, dict):
+                    raise RequestError("Envie os dados de cadastro em formato válido.")
+                registered_staff = save_staff(payload, self.database_path)
+            except RequestError as error:
+                self._send_error_message(error.status, str(error))
+            except sqlite3.Error:
+                LOGGER.exception("Falha ao cadastrar servidor.")
+                self._send_error_message(500, "Não foi possível cadastrar o usuário.")
+            else:
+                token = create_session(registered_staff["id"])
+                staff = {
+                    key: value for key, value in registered_staff.items()
+                    if key not in ("password_salt", "password_hash")
+                }
+                body = json.dumps({"staff": staff}, ensure_ascii=False).encode("utf-8")
+                self.send_response(201)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header(
+                    "Set-Cookie",
+                    f"{SESSION_COOKIE_NAME}={token}; HttpOnly; SameSite=Strict; "
+                    f"Max-Age={SESSION_MAX_AGE_SECONDS}; Path=/",
+                )
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(body)
+            return
+        if path == "/api/auth/login":
+            try:
+                payload = self._read_json()
+                if not isinstance(payload, dict):
+                    raise RequestError("Envie os dados de login em formato válido.")
+                logged_staff = authenticate_staff(
+                    payload.get("cpf", ""),
+                    payload.get("password", ""),
+                    self.database_path,
+                )
+            except RequestError as error:
+                self._send_error_message(error.status, str(error))
+            except sqlite3.Error:
+                LOGGER.exception("Falha ao autenticar servidor.")
+                self._send_error_message(500, "Não foi possível fazer login.")
+            else:
+                token = create_session(logged_staff["id"])
+                body = json.dumps(
+                    {"staff": {key: value for key, value in logged_staff.items()
+                               if key not in ("password_salt", "password_hash")}},
+                    ensure_ascii=False,
+                ).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header(
+                    "Set-Cookie",
+                    f"{SESSION_COOKIE_NAME}={token}; HttpOnly; SameSite=Strict; "
+                    f"Max-Age={SESSION_MAX_AGE_SECONDS}; Path=/",
+                )
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(body)
+            return
+        if path == "/api/auth/logout":
+            cookie_header = self.headers.get("Cookie")
+            token = None
+            if cookie_header:
+                for item in cookie_header.split(";"):
+                    name, separator, value = item.strip().partition("=")
+                    if separator and name == SESSION_COOKIE_NAME:
+                        token = value
+                        break
+            destroy_session(token)
+            body = b'{"logout":true}'
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header(
+                "Set-Cookie",
+                f"{SESSION_COOKIE_NAME}=; HttpOnly; SameSite=Strict; "
+                "Max-Age=0; Path=/",
+            )
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        staff = get_authenticated_staff(self)
+        if path not in ("/api/chat", "/api/chat/solicitacoes") and not staff:
+            self._send_error_message(401, "Faça login para acessar esta área.")
+            return
         handoff_action_match = re.fullmatch(
             r"/api/chat/atendimentos/([a-f0-9]{32})/(mensagens|responder|encerrar)",
             path,
@@ -2036,6 +2614,9 @@ class CatalogHandler(BaseHTTPRequestHandler):
 
     def do_PUT(self):
         path = urlsplit(self.path).path
+        if not get_authenticated_staff(self):
+            self._send_error_message(401, "Faça login para acessar esta área.")
+            return
         book_match = re.fullmatch(r"/api/books/([a-f0-9]{32})", path)
         student_match = re.fullmatch(r"/api/students/([a-f0-9]{32})", path)
         staff_match = re.fullmatch(r"/api/staff/([a-f0-9]{32})", path)
@@ -2096,6 +2677,9 @@ class CatalogHandler(BaseHTTPRequestHandler):
 
     def do_DELETE(self):
         path = urlsplit(self.path).path
+        if not get_authenticated_staff(self):
+            self._send_error_message(401, "Faça login para acessar esta área.")
+            return
         staff_match = re.fullmatch(r"/api/staff/([a-f0-9]{32})", path)
         book_match = re.fullmatch(r"/api/books/([a-f0-9]{32})", path)
         student_match = re.fullmatch(r"/api/students/([a-f0-9]{32})", path)
@@ -2166,6 +2750,25 @@ def main():
 
     database_path = get_database_path()
     initialize_database(database_path)
+    with database_connection(database_path) as connection:
+        authenticated_staff = connection.execute(
+            "SELECT id FROM staff WHERE password_hash <> '' LIMIT 1"
+        ).fetchone()
+    if authenticated_staff is None:
+        try:
+            save_staff(
+                {
+                    "name": "Administrador da Biblioteca",
+                    "registration": "ADMIN-BIB",
+                    "cpf": "52998224725",
+                    "password": "Biblio@25",
+                    "position": "Administrador",
+                },
+                database_path,
+            )
+            LOGGER.info("Conta inicial criada: CPF 52998224725.")
+        except RequestError as error:
+            LOGGER.warning("Não foi possível criar conta inicial: %s", error)
     handler = type(
         "ConfiguredCatalogHandler",
         (CatalogHandler,),

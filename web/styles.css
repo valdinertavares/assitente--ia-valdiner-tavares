@@ -50,6 +50,73 @@ select:focus-visible {
   display: none !important;
 }
 
+.login-page {
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(circle at top left, rgba(242, 181, 68, 0.22), transparent 32rem),
+    linear-gradient(135deg, #edf4ff, #f7f9fd);
+}
+
+.login-card {
+  width: min(440px, 100%);
+  padding: 36px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 18px 50px rgba(16, 39, 71, 0.16);
+}
+
+.login-brand {
+  width: 58px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 18px;
+  border-radius: 18px;
+  background: var(--gold);
+  font-size: 30px;
+}
+
+.login-card h1 {
+  margin: 8px 0;
+  color: var(--navy);
+}
+
+.login-card > p:not(.tag):not(.form-message) {
+  margin: 0 0 22px;
+  color: var(--muted);
+}
+
+.login-card .field {
+  margin-bottom: 14px;
+}
+
+.login-card h2 {
+  margin: 4px 0 18px;
+  color: var(--navy);
+}
+
+.role-choice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.role-choice .button {
+  justify-content: center;
+}
+
+.login-submit,
+.login-student-link {
+  width: 100%;
+  margin-top: 8px;
+  justify-content: center;
+  text-decoration: none;
+}
+
 .app-shell {
   min-height: 100vh;
   display: grid;

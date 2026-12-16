@@ -3,13 +3,14 @@ import sqlite3
 import tempfile
 import threading
 import unittest
+import http.cookiejar
 from datetime import date, timedelta
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+from urllib.request import HTTPCookieProcessor, Request, build_opener, urlopen
 
 from server import (
     BookNotFoundError,
@@ -35,6 +36,8 @@ from server import (
     register_loan,
     return_loan,
     save_staff,
+    authenticate_staff,
+    reset_staff_password,
 )
 
 
@@ -370,6 +373,8 @@ class StaffStorageTests(unittest.TestCase):
             {
                 "name": "Maria Servidora",
                 "registration": "SERV-001",
+                "cpf": "93541134780",
+                "password": "Biblio@25",
                 "address": "Rua da Biblioteca",
                 "position": "Bibliotecária",
                 "phone": "(92) 99999-0000",
@@ -386,12 +391,41 @@ class StaffStorageTests(unittest.TestCase):
             staff["id"],
         )
         self.assertEqual(updated["name"], "Maria Silva")
+        self.assertEqual(updated["cpf"], "93541134780")
+        authenticated = authenticate_staff(
+            "93541134780", "Biblio@25", self.database_path
+        )
+        self.assertEqual(authenticated["id"], staff["id"])
+
+        updated_credentials = save_staff(
+            {
+                "name": "Maria Silva",
+                "registration": "SERV-001",
+                "cpf": "11144477735",
+                "password": "Nova@12",
+                "position": "Coordenadora",
+            },
+            self.database_path,
+            staff["id"],
+        )
+        self.assertEqual(updated_credentials["cpf"], "11144477735")
+        authenticate_staff("11144477735", "Nova@12", self.database_path)
+
+        reset_staff_password(
+            "11144477735",
+            "SERV-001",
+            "Reset!45",
+            self.database_path,
+        )
+        authenticate_staff("11144477735", "Reset!45", self.database_path)
 
     def test_saves_structured_address_and_keeps_legacy_address(self):
         staff = save_staff(
             {
                 "name": "João Servidor",
                 "registration": "SERV-002",
+                "cpf": "11144477735",
+                "password": "Bibli@34",
                 "street": "Rua Central",
                 "house_number": "45",
                 "postal_code": "12345678",
@@ -409,6 +443,8 @@ class StaffStorageTests(unittest.TestCase):
             {
                 "name": "Maria Servidora",
                 "registration": "SERV-003",
+                "cpf": "52998224725",
+                "password": "Senha#12",
                 "address": "Endereço legado",
             },
             self.database_path,
@@ -558,6 +594,28 @@ class CatalogHttpTests(unittest.TestCase):
             connection.execute("DELETE FROM books")
             connection.execute("DELETE FROM students")
             connection.execute("DELETE FROM staff")
+        save_staff(
+            {
+                "name": "Servidor de teste",
+                "registration": "TEST-SERVER",
+                "cpf": "52998224725",
+                "password": "Biblio@25",
+            },
+            self.database_path,
+        )
+        self.opener = build_opener(
+            HTTPCookieProcessor(http.cookiejar.CookieJar())
+        )
+        login_request = Request(
+            f"{self.base_url}/api/auth/login",
+            data=json.dumps(
+                {"cpf": "52998224725", "password": "Biblio@25"}
+            ).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with self.opener.open(login_request, timeout=3) as response:
+            response.read()
 
     def request_json(self, method, path, payload=None):
         data = None if payload is None else json.dumps(payload).encode("utf-8")
@@ -568,12 +626,12 @@ class CatalogHttpTests(unittest.TestCase):
             headers=headers,
             method=method,
         )
-        with urlopen(request, timeout=3) as response:
+        with self.opener.open(request, timeout=3) as response:
             body = response.read()
             return response.status, json.loads(body) if body else None
 
     def test_serves_catalog_interface_and_health(self):
-        with urlopen(self.base_url, timeout=3) as response:
+        with self.opener.open(self.base_url, timeout=3) as response:
             page = response.read().decode("utf-8")
         self.assertEqual(response.status, 200)
         self.assertIn("Assistente Bibliotecário Virtual", page)
@@ -599,12 +657,45 @@ class CatalogHttpTests(unittest.TestCase):
         self.assertIn("chat-workflow-actions", page)
         self.assertIn("Exportar acervo", page)
         self.assertIn("Exportar alunos", page)
-        self.assertNotIn("logout-button", page)
-        self.assertNotIn("staff-accounts-panel", page)
+        self.assertIn("logout-button", page)
 
         with patch("server.ollama_status", return_value="ready"):
             _, health = self.request_json("GET", "/api/health")
         self.assertEqual(health, {"catalog": "ready", "classifier": "ready"})
+
+    def test_staff_can_register_from_login_page_and_login_with_credentials(self):
+        register_opener = build_opener(
+            HTTPCookieProcessor(http.cookiejar.CookieJar())
+        )
+        register_request = Request(
+            f"{self.base_url}/api/auth/register",
+            data=json.dumps(
+                {
+                    "name": "Novo Servidor",
+                    "registration": "SERV-NEW-1",
+                    "cpf": "93541134780",
+                    "password": "Nova@12",
+                }
+            ).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with register_opener.open(register_request, timeout=3) as response:
+            result = json.loads(response.read())
+        self.assertEqual(response.status, 201)
+        self.assertEqual(result["staff"]["cpf"], "93541134780")
+
+        login_request = Request(
+            f"{self.base_url}/api/auth/login",
+            data=json.dumps(
+                {"cpf": "93541134780", "password": "Nova@12"}
+            ).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with register_opener.open(login_request, timeout=3) as response:
+            logged = json.loads(response.read())
+        self.assertEqual(logged["staff"]["name"], "Novo Servidor")
 
     def test_administrative_routes_work_without_login_and_student_page_is_assistant_only(self):
         for path in (
@@ -621,7 +712,23 @@ class CatalogHttpTests(unittest.TestCase):
         )
         self.assertEqual(created_book["book"]["title"], "Cadastro sem login")
 
-        with urlopen(f"{self.base_url}/aluno", timeout=3) as response:
+        register_student_request = Request(
+            f"{self.base_url}/api/auth/student/register",
+            data=json.dumps(
+                {
+                    "name": "Aluno de teste",
+                    "code": "ALUNO-TESTE",
+                    "classroom": "1A",
+                    "password": "Aluno@12",
+                }
+            ).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with self.opener.open(register_student_request, timeout=3) as response:
+            response.read()
+
+        with self.opener.open(f"{self.base_url}/aluno", timeout=3) as response:
             student_page = response.read().decode("utf-8")
         self.assertEqual(response.status, 200)
         self.assertIn("student-chat-form", student_page)
@@ -646,6 +753,8 @@ class CatalogHttpTests(unittest.TestCase):
             {
                 "name": "Bibliotecária autorizada",
                 "registration": "SERV-AUT-1",
+                "cpf": "93541134780",
+                "password": "Biblio@25",
                 "position": "Bibliotecária",
             },
         )
@@ -768,7 +877,7 @@ class CatalogHttpTests(unittest.TestCase):
         books_request = Request(
             f"{self.base_url}/api/books.csv",
         )
-        with urlopen(books_request, timeout=3) as response:
+        with self.opener.open(books_request, timeout=3) as response:
             books_csv = response.read().decode("utf-8-sig")
             self.assertEqual(response.headers.get_content_type(), "text/csv")
         self.assertIn("Livro exportado", books_csv)
@@ -776,7 +885,7 @@ class CatalogHttpTests(unittest.TestCase):
         students_request = Request(
             f"{self.base_url}/api/students.csv",
         )
-        with urlopen(students_request, timeout=3) as response:
+        with self.opener.open(students_request, timeout=3) as response:
             students_csv = response.read().decode("utf-8-sig")
         self.assertIn("Aluno exportado", students_csv)
         self.assertNotIn("privado@example.test", students_csv)
@@ -965,6 +1074,8 @@ class CatalogHttpTests(unittest.TestCase):
             {
                 "name": "Bibliotecária do atendimento",
                 "registration": "CHAT-HANDOFF-SERV",
+                "cpf": "93541134780",
+                "password": "Biblio@25",
                 "position": "Bibliotecária",
                 "phone": "(92) 99999-1234",
             },
@@ -993,6 +1104,8 @@ class CatalogHttpTests(unittest.TestCase):
             {
                 "name": "Outro servidor",
                 "registration": "CHAT-HANDOFF-OUTRO",
+                "cpf": "11144477735",
+                "password": "Outro!34",
             },
         )
         with self.assertRaises(HTTPError) as wrong_staff:

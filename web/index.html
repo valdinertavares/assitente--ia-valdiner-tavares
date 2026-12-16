@@ -46,6 +46,8 @@
           <div class="top-actions">
             <span id="catalog-status" class="pill status-pill" role="status">Catálogo: verificando</span>
             <span id="classifier-status" class="pill status-pill" role="status">Ollama: verificando</span>
+            <span id="staff-session-name" class="pill">Servidor</span>
+            <button id="logout-button" class="button outline small" type="button">Sair</button>
           </div>
         </header>
 
@@ -397,6 +399,15 @@
                   <input id="staff-registration" name="registration" maxlength="60" required autocomplete="off">
                 </div>
                 <div class="field">
+                  <label for="staff-cpf">CPF <span aria-hidden="true">*</span></label>
+                  <input id="staff-cpf" name="cpf" maxlength="14" required autocomplete="off" inputmode="numeric" placeholder="000.000.000-00">
+                </div>
+                <div class="field">
+                  <label for="staff-password">Senha de acesso</label>
+                  <input id="staff-password" name="password" type="password" maxlength="200" autocomplete="new-password" minlength="9" placeholder="Ex.: Bib@123">
+                  <small id="staff-password-help">Obrigatória no cadastro. Na edição, deixe em branco para manter a senha atual.</small>
+                </div>
+                <div class="field">
                   <label for="staff-phone">Telefone de contato</label>
                   <input id="staff-phone" name="phone" type="tel" maxlength="40" autocomplete="tel">
                 </div>
@@ -444,6 +455,7 @@
                     <tr>
                       <th scope="col">Nome</th>
                       <th scope="col">Matrícula</th>
+                      <th scope="col">CPF</th>
                       <th scope="col">Cargo</th>
                       <th scope="col">Telefone</th>
                       <th scope="col">Endereço</th>

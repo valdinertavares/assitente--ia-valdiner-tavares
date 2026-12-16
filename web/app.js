@@ -446,6 +446,7 @@ function createStaffRow(staff) {
   const row = document.createElement("tr");
   row.append(createCell(staff.name));
   row.append(createCell(staff.registration));
+  row.append(createCell(staff.cpf));
   row.append(createCell(staff.position));
   row.append(createCell(staff.phone));
   row.append(createCell(staff.address));
@@ -596,6 +597,11 @@ async function loadStaffHandoffs(force = false) {
 
 function resetStaffForm() {
   staffForm.elements.namedItem("id").value = "";
+  staffForm.elements.namedItem("cpf").value = "";
+  staffForm.elements.namedItem("password").value = "";
+  staffForm.elements.namedItem("password").placeholder = "Ex.: Bib@123";
+  document.querySelector("#staff-password-help").textContent =
+    "Obrigatória no cadastro. 1 a 6 letras, 1 símbolo e 2 ou 6 números.";
   document.querySelector("#staff-form-title").textContent = "Novo servidor";
   document.querySelector("#save-staff-button").textContent = "Salvar servidor";
   document.querySelector("#cancel-staff-edit-button").hidden = true;
@@ -606,6 +612,11 @@ function editStaff(staff) {
   staffForm.elements.namedItem("id").value = staff.id;
   staffForm.elements.namedItem("name").value = staff.name || "";
   staffForm.elements.namedItem("registration").value = staff.registration || "";
+  staffForm.elements.namedItem("cpf").value = staff.cpf || "";
+  staffForm.elements.namedItem("password").value = "";
+  staffForm.elements.namedItem("password").placeholder = "Deixe em branco para manter";
+  document.querySelector("#staff-password-help").textContent =
+    "Deixe em branco para manter a senha atual ou informe uma nova senha válida.";
   staffForm.elements.namedItem("position").value = staff.position || "";
   staffForm.elements.namedItem("phone").value = staff.phone || "";
   const hasAddressParts = [
@@ -1874,6 +1885,25 @@ async function checkHealth() {
   }
 }
 
+async function initializeStaffSession() {
+  try {
+    const result = await requestJson("/api/auth/me");
+    const nameElement = document.querySelector("#staff-session-name");
+    if (nameElement) nameElement.textContent = result.staff.name;
+  } catch (error) {
+    window.location.replace("/login");
+  }
+}
+
+document.querySelector("#logout-button")?.addEventListener("click", async () => {
+  try {
+    await requestJson("/api/auth/logout", { method: "POST" });
+  } finally {
+    window.location.replace("/login");
+  }
+});
+
+initializeStaffSession();
 loadCatalog("");
 loadStudents("");
 loadStaff("");

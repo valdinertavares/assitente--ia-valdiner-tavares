@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Acesso da biblioteca</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/login.js" defer></script>
+  </head>
+  <body class="login-page">
+    <main class="login-card" aria-labelledby="login-title">
+      <div class="login-brand" aria-hidden="true">📚</div>
+      <p class="tag">Área restrita</p>
+      <h1 id="login-title">Escolha seu acesso</h1>
+      <p>Identifique seu perfil para entrar no sistema correto.</p>
+      <div id="role-choice" class="role-choice" aria-label="Tipo de usuário">
+        <button id="choose-server-button" class="button primary" type="button">Sou servidor</button>
+        <button id="choose-student-button" class="button secondary" type="button">Sou aluno</button>
+      </div>
+
+      <form id="login-form" hidden>
+        <h2>Acesso do servidor</h2>
+        <div class="field">
+          <label for="login-cpf">CPF</label>
+          <input id="login-cpf" name="cpf" required maxlength="14" inputmode="numeric" autocomplete="username" placeholder="000.000.000-00">
+        </div>
+        <div class="field">
+          <label for="login-password">Senha</label>
+          <input id="login-password" name="password" type="password" required maxlength="200" autocomplete="current-password">
+        </div>
+        <p id="login-message" class="form-message" role="alert" aria-live="polite"></p>
+        <button id="login-button" class="button primary login-submit" type="submit">Entrar no sistema</button>
+      </form>
+      <button id="show-register-button" class="button outline login-student-link" type="button" hidden>Cadastrar usuário servidor</button>
+      <button id="show-reset-button" class="button outline login-student-link" type="button" hidden>Esqueci a senha / Cadastrar nova senha</button>
+
+      <form id="student-login-form" hidden>
+        <h2>Acesso do aluno</h2>
+        <div class="field">
+          <label for="student-login-code">Matrícula</label>
+          <input id="student-login-code" required maxlength="60" autocomplete="username">
+        </div>
+        <div class="field">
+          <label for="student-login-password">Senha</label>
+          <input id="student-login-password" type="password" required maxlength="200" autocomplete="current-password">
+        </div>
+        <p id="student-login-message" class="form-message" role="alert" aria-live="polite"></p>
+        <button id="student-login-button" class="button primary login-submit" type="submit">Entrar no chat</button>
+        <button id="show-student-register-button" class="button outline login-student-link" type="button">Cadastrar aluno</button>
+        <button id="student-login-back-button" class="button outline login-student-link" type="button">Voltar</button>
+      </form>
+
+      <form id="student-register-form" hidden>
+        <h2>Cadastro do aluno</h2>
+        <div class="field">
+          <label for="student-register-name">Nome completo</label>
+          <input id="student-register-name" required maxlength="200" autocomplete="name">
+        </div>
+        <div class="field">
+          <label for="student-register-code">Matrícula</label>
+          <input id="student-register-code" required maxlength="60" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="student-register-classroom">Turma</label>
+          <input id="student-register-classroom" maxlength="120" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="student-register-password">Senha</label>
+          <input id="student-register-password" type="password" required maxlength="200" autocomplete="new-password" minlength="9" placeholder="Ex.: Aluno@12">
+          <small>1 a 6 letras, 1 símbolo e 2 ou 6 números.</small>
+        </div>
+        <p id="student-register-message" class="form-message" role="alert" aria-live="polite"></p>
+        <button id="student-register-button" class="button primary login-submit" type="submit">Cadastrar e entrar no chat</button>
+        <button id="student-register-back-button" class="button outline login-student-link" type="button">Voltar</button>
+      </form>
+
+      <form id="reset-form" hidden>
+        <h2>Cadastrar nova senha</h2>
+        <div class="field">
+          <label for="reset-cpf">CPF</label>
+          <input id="reset-cpf" name="cpf" required maxlength="14" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00">
+        </div>
+        <div class="field">
+          <label for="reset-registration">Matrícula</label>
+          <input id="reset-registration" name="registration" required maxlength="60" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="reset-password">Nova senha</label>
+          <input id="reset-password" name="password" type="password" required maxlength="200" autocomplete="new-password" minlength="9" placeholder="Ex.: Nova@12">
+          <small>1 a 6 letras, 1 símbolo e 2 ou 6 números.</small>
+        </div>
+        <p id="reset-message" class="form-message" role="alert" aria-live="polite"></p>
+        <button id="reset-button" class="button primary login-submit" type="submit">Cadastrar nova senha</button>
+        <button id="reset-back-button" class="button outline login-student-link" type="button">Voltar para o login</button>
+      </form>
+
+      <form id="register-form" hidden>
+        <h2>Cadastrar servidor</h2>
+        <div class="field">
+          <label for="register-name">Nome completo</label>
+          <input id="register-name" name="name" required maxlength="200" autocomplete="name">
+        </div>
+        <div class="field">
+          <label for="register-registration">Matrícula</label>
+          <input id="register-registration" name="registration" required maxlength="60" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="register-cpf">CPF</label>
+          <input id="register-cpf" name="cpf" required maxlength="14" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00">
+        </div>
+        <div class="field">
+          <label for="register-password">Senha</label>
+          <input id="register-password" name="password" type="password" required maxlength="200" autocomplete="new-password" minlength="9" placeholder="Ex.: Bib@123">
+          <small>1 a 6 letras, 1 símbolo e 2 ou 6 números.</small>
+        </div>
+        <p id="register-message" class="form-message" role="alert" aria-live="polite"></p>
+        <button id="register-button" class="button primary login-submit" type="submit">Criar acesso</button>
+        <button id="show-login-button" class="button outline login-student-link" type="button">Voltar para o login</button>
+      </form>
+    </main>
+  </body>
+</html>

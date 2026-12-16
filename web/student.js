@@ -16,6 +16,11 @@ let handoffId = null;
 let seenMessageIds = new Set();
 let handoffTimer = null;
 
+document.querySelector("#student-logout-button")?.addEventListener("click", async () => {
+  await fetch("/api/auth/student/logout", { method: "POST" }).catch(() => {});
+  window.location.replace("/login");
+});
+
 async function requestJson(url, options = {}) {
   const response = await fetch(url, options);
   let result;
